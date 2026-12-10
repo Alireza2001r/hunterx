@@ -1,61 +1,37 @@
-import shutil
+from __future__ import annotations
 
-from hunterx.cli.console import Console
+from rich.text import Text
 
-console = Console()
+from hunterx.cli.console import console
+from hunterx.core.application import HunterX
 
-FULL_BANNER_WIDTH = 84
+_LOGO = (
+    "██╗  ██╗██╗   ██╗███╗   ██╗████████╗███████╗██████╗ ██╗  ██╗",
+    "██║  ██║██║   ██║████╗  ██║╚══██╔══╝██╔════╝██╔══██╗╚██╗██╔╝",
+    "███████║██║   ██║██╔██╗ ██║   ██║   █████╗  ██████╔╝ ╚███╔╝ ",
+    "██╔══██║██║   ██║██║╚██╗██║   ██║   ██╔══╝  ██╔══██╗ ██╔██╗ ",
+    "██║  ██║╚██████╔╝██║ ╚████║   ██║   ███████╗██║  ██║██╔╝ ██╗",
+    "╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═══╝   ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝",
+)
+
+_GRADIENT = ("#8FBCBB", "#88C0D0", "#81A1C1", "#5E81AC", "#8F8FBF", "#B48EAD")
 
 
 def print_banner() -> None:
 
-    width = shutil.get_terminal_size(
-        fallback=(80, 24),
-    ).columns
+    console.print()
 
-    if width >= FULL_BANNER_WIDTH:
+    if console.width >= len(_LOGO[0]) + 2:
 
-        _print_full_banner()
+        for line, color in zip(_LOGO, _GRADIENT):
+
+            console.print(Text(f" {line}", style=f"bold {color}"))
 
     else:
 
-        _print_compact_banner()
-
-
-def _print_full_banner() -> None:
+        console.print(Text(" HUNTERX", style="bold #88C0D0"))
 
     console.print(
-        r"""
-╔══════════════════════════════════════════════════════════════════════════════╗
-║                                                                              ║
-║         ██╗  ██╗██╗   ██╗███╗   ██╗████████╗███████╗██████╗ ██╗  ██╗         ║
-║         ██║  ██║██║   ██║████╗  ██║╚══██╔══╝██╔════╝██╔══██╗╚██╗██╔╝         ║
-║         ███████║██║   ██║██╔██╗ ██║   ██║   █████╗  ██████╔╝ ╚███╔╝          ║
-║         ██╔══██║██║   ██║██║╚██╗██║   ██║   ██╔══╝  ██╔══██╗ ██╔██╗          ║
-║         ██║  ██║╚██████╔╝██║ ╚████║   ██║   ███████╗██║  ██║██╔╝ ██╗         ║
-║         ╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═══╝   ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝         ║
-║                                                                              ║
-╠══════════════════════════════════════════════════════════════════════════════╣
-║                                                                              ║
-║  [bold white]HunterX[/bold white]   [bold green]v0.2.5[/bold green]                                                            ║
-║                                                                              ║
-║  [cyan]Modern Reconnaissance Framework[/cyan]                                             ║
-║                                                                              ║
-║  [bright_black]Fast • Modular • Extensible • Workspace Driven[/bright_black]                              ║
-║                                                                              ║
-╚══════════════════════════════════════════════════════════════════════════════╝
-"""
-    )
-
-
-def _print_compact_banner() -> None:
-
-    console.print(
-        r"""
-┌──────────────────────────────┐
-│  [bold white]HunterX[/bold white]  [bold green]v0.2.5[/bold green]         │
-│  [cyan]Recon Framework[/cyan]              │
-│  [bright_black]Fast • Modular • Ext.[/bright_black]     │
-└──────────────────────────────┘
-"""
+        f" [title]Reconnaissance Framework[/title]  "
+        f"[success]v{HunterX.VERSION}[/success]"
     )

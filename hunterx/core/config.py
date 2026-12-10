@@ -46,6 +46,17 @@ class HTTPConfig:
 
     backoff: float = 0.5
 
+    # Requests per second on the shared client; None = unlimited.
+    rate_limit: float | None = None
+
+    proxy: str | None = None
+
+    verify: bool = True
+
+    headers: dict[str, str] = field(
+        default_factory=dict,
+    )
+
 
 @dataclass(slots=True)
 class CrawlerConfig:

@@ -9,6 +9,7 @@ from hunterx.cli.progress import progress
 from hunterx.core.config import Config
 from hunterx.core.container import ServiceContainer
 from hunterx.core.context import ScanContext
+from hunterx.cli.panels import scan_summary
 from hunterx.core.events.events import (
     PluginFinished,
     PluginStarted,
@@ -333,24 +334,6 @@ class ScanEngine:
             context,
         )
 
-        logger.blank()
-        logger.success("Scan completed")
-
-        logger.blank()
-        logger.line()
-        logger.success("Metrics")
-        logger.line()
-
-        logger.success(
-            f"{'Total':<15} {context.metrics.elapsed:.2f}s"
-        )
-
-        for name, elapsed in context.metrics.metrics.plugins.items():
-
-            logger.success(
-                f"{name.upper():<15} {elapsed:.2f}s"
-            )
-
-        logger.blank()
+        scan_summary(context)
 
         container.close()

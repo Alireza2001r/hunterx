@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from hunterx.core.logger import logger
-
 
 class ProgressManager:
+    """
+    Tracks plugin position. Headers are printed by LoggerHook.
+    """
 
     def __init__(self) -> None:
 
@@ -25,24 +26,6 @@ class ProgressManager:
 
         self.current += 1
 
-        logger.blank()
-
-        logger.info(
-            "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-        )
-
-        logger.info(
-            f"[{self.current}/{self.total}] {name.upper()}"
-        )
-
-        logger.info(
-            "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-        )
-
     def finish(self) -> None:
 
-        logger.blank()
-
-        logger.success(
-            "All plugins finished."
-        )
+        pass

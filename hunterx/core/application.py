@@ -29,16 +29,9 @@ class HunterX:
         self.initialized = False
 
     def initialize(self) -> None:
-
-        logger.info(
-            "Initializing HunterX framework..."
-        )
-
         self.initialized = True
 
-        logger.success(
-            "Framework initialized."
-        )
+
 
     def run(
         self,

@@ -4,11 +4,35 @@ HunterX Shared HTTP Pool
 
 from __future__ import annotations
 
+import threading
 import time
 
 import httpx
 
 from hunterx.core.config import Config
+
+
+class RateLimiter:
+    """
+    Spaces requests evenly across all threads.
+    """
+
+    def __init__(self, per_second: float) -> None:
+
+        self.interval = 1.0 / per_second
+        self._next = 0.0
+        self._lock = threading.Lock()
+
+    def wait(self, request: httpx.Request | None = None) -> None:
+
+        with self._lock:
+
+            now = time.monotonic()
+            slot = max(now, self._next)
+            self._next = slot + self.interval
+
+        if slot > now:
+            time.sleep(slot - now)
 
 
 class HTTPPool:
@@ -23,11 +47,26 @@ class HTTPPool:
 
         self.config = config
 
+        hooks = {}
+
+        if config.http.rate_limit:
+            hooks["request"] = [RateLimiter(config.http.rate_limit).wait]
+
         self.client = httpx.Client(
             timeout=config.http.timeout,
             follow_redirects=config.http.follow_redirects,
             http2=True,
+            proxy=config.http.proxy,
+            verify=config.http.verify,
+            event_hooks=hooks,
         )
+
+        self.client.headers.update(
+            config.http.headers,
+        )
+
+        # httpx defaults + user headers; restored by clear_headers()
+        self._base_headers = self.client.headers.copy()
 
     def request(
         self,
@@ -67,11 +106,8 @@ class HTTPPool:
 
             except (
                 httpx.TimeoutException,
-                httpx.ConnectError,
                 httpx.NetworkError,
                 httpx.RemoteProtocolError,
-                httpx.ReadError,
-                httpx.WriteError,
             ) as exc:
 
                 last_error = exc
@@ -87,47 +123,17 @@ class HTTPPool:
             "Unexpected HTTP retry failure."
         ) from last_error
 
-    def get(
-        self,
-        url: str,
-        retries: int | None = None,
-        **kwargs,
-    ) -> httpx.Response:
+    def get(self, url: str, retries: int | None = None, **kwargs) -> httpx.Response:
 
-        return self.request(
-            "GET",
-            url,
-            retries=retries,
-            **kwargs,
-        )
+        return self.request("GET", url, retries=retries, **kwargs)
 
-    def post(
-        self,
-        url: str,
-        retries: int | None = None,
-        **kwargs,
-    ) -> httpx.Response:
+    def post(self, url: str, retries: int | None = None, **kwargs) -> httpx.Response:
 
-        return self.request(
-            "POST",
-            url,
-            retries=retries,
-            **kwargs,
-        )
+        return self.request("POST", url, retries=retries, **kwargs)
 
-    def head(
-        self,
-        url: str,
-        retries: int | None = None,
-        **kwargs,
-    ) -> httpx.Response:
+    def head(self, url: str, retries: int | None = None, **kwargs) -> httpx.Response:
 
-        return self.request(
-            "HEAD",
-            url,
-            retries=retries,
-            **kwargs,
-        )
+        return self.request("HEAD", url, retries=retries, **kwargs)
 
     def set_headers(
         self,
@@ -142,7 +148,7 @@ class HTTPPool:
         self,
     ) -> None:
 
-        self.client.headers.clear()
+        self.client.headers = self._base_headers.copy()
 
     def close(
         self,

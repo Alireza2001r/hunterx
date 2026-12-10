@@ -1,57 +1,144 @@
 from __future__ import annotations
 
+from difflib import get_close_matches
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import typer
+from rich.markup import escape
+from rich.table import Table
 
 from hunterx.cli.banner import print_banner
+from hunterx.cli.catalog import MODULES, NAMES
 from hunterx.cli.console import console
+from hunterx.cli.help import MainHelp, ScanHelp
 from hunterx.core.application import HunterX
 from hunterx.core.output.manager import OutputManager
 from hunterx.modules.ports.common import parse_ports
 
+_CONTEXT = {"help_option_names": ["-h", "--help"]}
+
+_FORMATS = {".json": "json", ".md": "md"}
+
 app = typer.Typer(
-    help="[bold cyan]HunterX[/bold cyan] — Modern Reconnaissance Framework "
-    "for bug bounty and security research.",
+    name="hunterx",
+    cls=MainHelp,
+    help="[bold cyan]HunterX[/bold cyan] — modular reconnaissance "
+    "framework for bug bounty and security research.",
     no_args_is_help=True,
     add_completion=False,
     rich_markup_mode="rich",
-    epilog=(
-        "Run [bold]hunterx COMMAND --help[/bold] for detailed "
-        "help on a specific command.\n\n"
-        "Examples:\n"
-        "  hunterx scan example.com\n"
-        "  hunterx scan example.com -p subdomain,crawler\n"
-        "  hunterx scan example.com -p patch-diff-analyzer\n"
-        "  hunterx modules"
-    ),
+    context_settings=_CONTEXT,
 )
 
 
+def _show_version(value: bool) -> None:
+
+    if value:
+        print_banner()
+        raise typer.Exit()
+
+
 @app.callback()
-def main() -> None:
-    """
-    HunterX CLI
-    """
+def main(
+    show_version: bool = typer.Option(
+        False,
+        "--version",
+        "-V",
+        callback=_show_version,
+        is_eager=True,
+        help="Show the version and exit.",
+    ),
+) -> None:
     pass
 
 
-@app.command()
+def _fail(message: str) -> None:
+
+    console.print(f"\n[error]✗ {escape(message)}[/error]")
+
+    raise typer.Exit(code=1)
+
+
+def _csv(value: str | None) -> list[str]:
+
+    return [item.strip() for item in (value or "").split(",") if item.strip()]
+
+
+def _modules_option(value: str | None) -> list[str]:
+
+    names = list(dict.fromkeys(name.lower() for name in _csv(value)))
+
+    for name in names:
+
+        if name not in NAMES:
+
+            close = get_close_matches(name, NAMES, n=1)
+            hint = f" Did you mean '{close[0]}'?" if close else " See: hunterx modules"
+
+            _fail(f"Unknown module '{name}'.{hint}")
+
+    return names
+
+
+def _clean_target(value: str) -> str:
+    """
+    Accept a pasted URL and reduce it to a bare host. The target is
+    also used as a workspace folder name, so it must be safe.
+    """
+
+    text = value.strip()
+
+    try:
+        parts = urlsplit(text if "://" in text else f"//{text}")
+        host, port = parts.hostname, parts.port
+    except ValueError:
+        host, port = None, None
+
+    if port is not None:
+        _fail("Do not put a port in the target. Use -P with the portscanner module.")
+
+    if (
+        not host
+        or host.startswith(".")
+        or ".." in host
+        or not all(c.isalnum() or c in ".-_" for c in host)
+    ):
+        _fail(f"Invalid target: {value}")
+
+    return host
+
+
+@app.command("help")
 def help_command(
     ctx: typer.Context,
+    command: str | None = typer.Argument(None, help="Command to explain, e.g. scan"),
 ) -> None:
     """
-    Show this help message.
+    Show help, optionally for one command.
     """
 
-    console.print(
-        ctx.parent.get_help(),
-    )
+    root = ctx.parent
 
+    if command is None:
+        text = root.get_help()
 
-app.info.name = "hunterx"
+        if text:
+            console.print(text)
 
-app.registered_commands[-1].name = "help"
+        return
+
+    target = root.command.get_command(root, command)
+
+    if target is None:
+        _fail(f"Unknown command: {command}")
+
+    with target.make_context(command, [], parent=root, resilient_parsing=True) as sub:
+
+        text = sub.get_help()
+
+        if text:
+            console.print(text)
 
 
 @app.command()
@@ -61,31 +148,17 @@ def version() -> None:
     """
 
     print_banner()
-
-    console.print()
-
-    console.print(
-        "[header]Version[/header] : [success]0.2.5[/success]"
-    )
-
     console.print()
 
 
 @app.command()
 def author() -> None:
     """
-    Show HunterX Author.
+    Show HunterX author.
     """
 
     print_banner()
-
-    console.print()
-
-    console.print(
-        "[header]Author[/header] : The author of HunterX is Alireza."
-    )
-
-    console.print()
+    console.print("\n[header]Author[/header] : Alireza\n")
 
 
 @app.command()
@@ -94,451 +167,316 @@ def modules() -> None:
     List available modules.
     """
 
+    table = Table(border_style="border", header_style="header")
+
+    table.add_column("Module", style="plugin", no_wrap=True)
+    table.add_column("What it does")
+    table.add_column("Needs", style="warning")
+    table.add_column("Try it (after: hunterx scan example.com)", style="info")
+
+    for name, description, needs, example in MODULES:
+
+        table.add_row(name, description, needs or "-", example)
+
     print_banner()
-
-    console.print()
-
-    console.print(
-        "[header]Available Modules[/header]\n"
-    )
-
-    modules = [
-        "dns",
-        "http",
-        "subdomain",
-        "crawler",
-        "directory",
-        "javascript",
-        "tls",
-        "portscanner",
-        "takeover",
-        "params",
-        "patch-diff-analyzer",
-        "report-generator",
-    ]
-
-    for module in modules:
-        console.print(
-            f" • [plugin]{module}[/plugin]"
-        )
-
-    console.print()
+    console.print(table)
 
 
 @app.command(
-    epilog=(
-        "[bold]Examples:[/bold]\n\n"
-        "  Basic scan (all modules):\n"
-        "    hunterx scan example.com\n\n"
-        "  Run specific modules only:\n"
-        "    hunterx scan example.com -p subdomain,crawler\n\n"
-        "  Auto-dependency resolution "
-        "(takeover pulls in subdomain automatically):\n"
-        "    hunterx scan example.com -p takeover\n\n"
-        "  Directory brute-force with a custom wordlist:\n"
-        "    hunterx scan example.com -p directory "
-        "--wordlist wordlists/big.txt -x php,bak,old\n\n"
-        "  Port scan — single port, list, range, or all 65535:\n"
-        "    hunterx scan example.com -p portscanner -P 22\n"
-        "    hunterx scan example.com -p portscanner -P 22,25,1000\n"
-        "    hunterx scan example.com -p portscanner -P 1-1000\n"
-        "    hunterx scan example.com -p portscanner -P -\n\n"
-        "  Custom headers and HTTP method:\n"
-        "    hunterx scan example.com -H \"Authorization: "
-        "Bearer xyz\" -X POST\n\n"
-        "  Fresh scan, ignoring any cached workspace data:\n"
-        "    hunterx scan example.com --fresh\n\n"
-        "  Patch-diff-analyzer, auto-discovering the GitHub repo:\n"
-        "    hunterx scan example.com -p patch-diff-analyzer\n\n"
-        "  Patch-diff-analyzer with an explicit repo/PR:\n"
-        "    hunterx scan example.com -p patch-diff-analyzer "
-        "--repo owner/name --pr 4821\n\n"
-        "  Save a report:\n"
-        "    hunterx scan example.com -o report.json\n"
-        "    hunterx scan example.com -o report.md"
-    ),
+    cls=ScanHelp,
+    no_args_is_help=True,
 )
 def scan(
     target: str = typer.Argument(
         ...,
-        help="Target domain or IP address. Example: example.com",
+        help="Domain, IP or URL. Example: example.com",
     ),
     plugins: str | None = typer.Option(
-        None,
-        "--plugins",
-        "-p",
-        help="Comma separated plugins to run. If omitted, all "
-        "registered plugins run. Dependent plugins (e.g. "
-        "javascript needs crawler, takeover needs subdomain) "
-        "are auto-resolved from workspace or run automatically. "
-        "Example: dns,http,subdomain",
-        rich_help_panel="Target & Plugins",
+        None, "--plugins", "-p",
+        help="Modules to run, comma separated. Default: all.",
+        rich_help_panel="Target & Modules",
+    ),
+    exclude: str | None = typer.Option(
+        None, "--exclude", "-e",
+        help="Modules to skip, comma separated.",
+        rich_help_panel="Target & Modules",
     ),
     fresh: bool = typer.Option(
-        False,
-        "--fresh",
-        help="Wipe this target's saved workspace before scanning, "
-        "ignoring any cached results from previous runs.",
-        rich_help_panel="Target & Plugins",
+        False, "--fresh",
+        help="Delete this target's saved results before scanning.",
+        rich_help_panel="Target & Modules",
     ),
     output: str | None = typer.Option(
-        None,
-        "--output",
-        "-o",
-        help="Save the full scan report. Format is inferred from "
-        "the extension: .json or .md",
-        rich_help_panel="Target & Plugins",
+        None, "--output", "-o",
+        help="Save a report (.json or .md).",
+        rich_help_panel="Output",
+    ),
+    no_banner: bool = typer.Option(
+        False, "--no-banner",
+        help="Hide the logo.",
+        rich_help_panel="Output",
     ),
     method: str = typer.Option(
-        "GET",
-        "--method",
-        "-X",
-        help="HTTP request method used by modules that make "
-        "requests (http, directory, crawler, etc.)",
+        "GET", "--method", "-X",
+        help="HTTP method for the http module's request.",
         rich_help_panel="Network",
     ),
     headers: list[str] | None = typer.Option(
-        None,
-        "--header",
-        "-H",
-        help="Custom HTTP header, repeatable. "
-        'Format: "Key: Value". Example: -H "Authorization: Bearer xyz"',
+        None, "--header", "-H",
+        help='Custom header "Key: Value". Repeatable.',
         rich_help_panel="Network",
     ),
-    timeout: int | None = typer.Option(
-        None,
-        "--timeout",
-        "-t",
-        help="HTTP and DNS request timeout, in seconds.",
+    proxy: str | None = typer.Option(
+        None, "--proxy",
+        help="Proxy URL, e.g. http://127.0.0.1:8080",
+        rich_help_panel="Network",
+    ),
+    insecure: bool = typer.Option(
+        False, "--insecure", "-k",
+        help="Skip TLS verification (needed for Burp's certificate).",
+        rich_help_panel="Network",
+    ),
+    rate_limit: float | None = typer.Option(
+        None, "--rate-limit", min=0.1,
+        help="Max HTTP requests per second (shared client only; "
+        "not DNS or port scans).",
+        rich_help_panel="Network",
+    ),
+    timeout: float | None = typer.Option(
+        None, "--timeout", "-t", min=0.1,
+        help="HTTP and DNS timeout in seconds.",
+        rich_help_panel="Network",
+    ),
+    retries: int | None = typer.Option(
+        None, "--retries", min=0,
+        help="HTTP retries per request.",
         rich_help_panel="Network",
     ),
     threads: int | None = typer.Option(
-        None,
-        "--threads",
-        help="Global worker thread count, used by any module "
-        "without its own override (subdomain bruteforce, "
-        "crawler, javascript, ports, takeover).",
+        None, "--threads", min=1,
+        help="Worker threads. Default: 50.",
         rich_help_panel="Network",
     ),
     depth: int = typer.Option(
-        2,
-        "--depth",
-        help="Maximum crawl depth for the crawler module.",
+        2, "--depth", min=0,
+        help="Crawl depth.",
+        rich_help_panel="Module: crawler",
+    ),
+    max_pages: int | None = typer.Option(
+        None, "--max-pages", min=1,
+        help="Page limit. Default: 100.",
         rich_help_panel="Module: crawler",
     ),
     wordlist: str | None = typer.Option(
-        None,
-        "--wordlist",
-        help="Custom wordlist file for the directory module. "
-        "Falls back to the built-in default list if omitted.",
+        None, "--wordlist",
+        help="Custom wordlist file.",
         rich_help_panel="Module: directory",
     ),
     extensions: str | None = typer.Option(
-        None,
-        "--extensions",
-        "-x",
-        help="File extensions to append to directory wordlist "
-        "entries. Example: php,txt,bak",
+        None, "--extensions", "-x",
+        help="Extensions to append, e.g. php,txt,bak",
         rich_help_panel="Module: directory",
     ),
     dir_threads: int | None = typer.Option(
-        None,
-        "--dir-threads",
-        help="Override worker thread count for the directory "
-        "module specifically (independent of --threads).",
+        None, "--dir-threads", min=1,
+        help="Threads for this module only.",
         rich_help_panel="Module: directory",
     ),
     ports: str | None = typer.Option(
-        None,
-        "--ports",
-        "-P",
-        help="Ports for the portscanner module. Accepts a single "
-        "port (22), a list (22,25,1000), a range (1-1000), or "
-        "- / all for the full 1-65535 range (prompts for "
-        "confirmation above 5000 ports).",
+        None, "--ports", "-P",
+        help="22 | 22,25 | 1-1000 | - (all ports)",
         rich_help_panel="Module: portscanner",
     ),
     repo: str | None = typer.Option(
-        None,
-        "--repo",
-        help="GitHub repository as owner/name for "
-        "patch-diff-analyzer. If omitted, HunterX tries to "
-        "auto-discover it from crawled links or GitHub search.",
+        None, "--repo",
+        help="GitHub repo as owner/name. Default: auto-discover.",
         rich_help_panel="Module: patch-diff-analyzer",
     ),
     commit: str | None = typer.Option(
-        None,
-        "--commit",
-        help="Specific commit SHA to analyze as the security "
-        "patch. If omitted (with --pr also omitted), HunterX "
-        "scans recent commit messages for security-related "
-        "keywords and picks the most recent match.",
+        None, "--commit",
+        help="Commit SHA to analyze.",
         rich_help_panel="Module: patch-diff-analyzer",
     ),
     pr: int | None = typer.Option(
-        None,
-        "--pr",
-        help="Pull request number to analyze as the security patch.",
+        None, "--pr",
+        help="Pull request number to analyze.",
         rich_help_panel="Module: patch-diff-analyzer",
     ),
     github_token: str | None = typer.Option(
-        None,
-        "--github-token",
-        envvar="GITHUB_TOKEN",
-        help="GitHub personal access token. Raises API rate "
-        "limits substantially. Can also be set via GITHUB_TOKEN.",
+        None, "--github-token", envvar="GITHUB_TOKEN",
+        help="GitHub token (higher rate limits).",
         rich_help_panel="Module: patch-diff-analyzer",
     ),
     patch_extensions: str | None = typer.Option(
-        None,
-        "--patch-extensions",
-        help="Comma separated file extensions patch-diff-analyzer "
-        "scans for similar unpatched code. Example: py,js,php",
+        None, "--patch-extensions",
+        help="File types to compare, e.g. py,js,php",
         rich_help_panel="Module: patch-diff-analyzer",
     ),
     max_candidates: int = typer.Option(
-        25,
-        "--max-candidates",
-        help="Maximum number of suggested paths "
-        "patch-diff-analyzer shows.",
+        25, "--max-candidates", min=1,
+        help="Max suggested paths.",
         rich_help_panel="Module: patch-diff-analyzer",
     ),
     similarity_threshold: float = typer.Option(
-        0.72,
-        "--similarity-threshold",
-        help="Fuzzy-match threshold (0-1) for flagging a file as "
-        "similar to the patched code.",
+        0.72, "--similarity-threshold", min=0.0, max=1.0,
+        help="Fuzzy-match threshold.",
         rich_help_panel="Module: patch-diff-analyzer",
     ),
 ) -> None:
     """
-    Run a scan against a target.
-
-    Modules run in the order given by --plugins, with automatic
-    dependency injection where needed (e.g. requesting takeover
-    alone will also run subdomain first if no workspace data
-    exists yet).
+    Run a scan against a target you are authorized to test.
     """
 
-    print_banner()
-
-    hunter = HunterX()
-
     #
-    # Extensions
+    # Validate everything BEFORE scanning
     #
 
-    if extensions:
+    target = _clean_target(target)
 
-        hunter.config.directory.extensions = [
-            ext.strip().lstrip(".")
-            for ext in extensions.split(",")
-            if ext.strip()
-        ]
+    selected = _modules_option(plugins)
+    skipped = _modules_option(exclude)
 
-    #
-    # Timeout
-    #
+    if skipped:
 
-    if timeout is not None:
+        selected = [n for n in (selected or NAMES) if n not in skipped]
 
-        hunter.config.http.timeout = timeout
+        if not selected:
+            _fail("--exclude removed every module.")
 
-        hunter.config.dns.timeout = timeout
+        for name, _, needs, _ in MODULES:
 
-    #
-    # Global workers
-    #
+            if name in selected and needs in skipped:
 
-    if threads is not None:
+                console.print(
+                    f"[warning]! {name} needs {needs}: it will still run "
+                    f"if no saved results exist.[/warning]"
+                )
 
-        hunter.config.scanner.workers = threads
+    fmt = None
 
-    #
-    # Directory workers
-    #
+    if output:
 
-    if dir_threads is not None:
+        fmt = _FORMATS.get(Path(output).suffix.lower())
 
-        hunter.config.directory.threads = dir_threads
+        if fmt is None:
+            _fail("Unsupported output format. Use .json or .md")
 
-    #
-    # Crawler
-    #
+    if wordlist and not Path(wordlist).is_file():
+        _fail(f"Wordlist not found: {wordlist}")
 
-    hunter.config.crawler.depth = depth
+    custom_headers: dict[str, str] = {}
 
-    #
-    # Patch Diff Analyzer
-    #
+    for header in headers or []:
 
-    hunter.config.patchdiff.repo = repo
+        key, separator, value = header.partition(":")
 
-    hunter.config.patchdiff.commit = commit
+        if not separator or not key.strip():
+            _fail(f'Invalid header "{header}". Format: "Key: Value"')
 
-    hunter.config.patchdiff.pr = pr
+        custom_headers[key.strip()] = value.strip()
 
-    if github_token is not None:
+    if proxy and not proxy.startswith(("http://", "https://")):
+        _fail("Proxy must start with http:// or https://")
 
-        hunter.config.patchdiff.token = github_token
-
-    if patch_extensions:
-
-        hunter.config.patchdiff.extensions = [
-            ext.strip().lstrip(".")
-            for ext in patch_extensions.split(",")
-            if ext.strip()
-        ]
-
-    hunter.config.patchdiff.max_candidates = max_candidates
-
-    hunter.config.patchdiff.similarity_threshold = similarity_threshold
-
-    #
-    # Ports
-    #
+    parsed_ports = None
 
     if ports:
 
         try:
-
-            parsed_ports = parse_ports(
-                ports,
-            )
-
+            parsed_ports = parse_ports(ports)
         except ValueError:
-
-            console.print()
-
-            console.print(
-                "[error]Invalid port specification. "
-                "Example: 22 or 22,25,1000 or 1-1000 or -[/error]"
-            )
-
-            raise typer.Exit(code=1)
+            _fail("Invalid ports. Example: 22 or 22,25 or 1-1000 or -")
 
         if not parsed_ports:
-
-            console.print()
-
-            console.print(
-                "[error]No valid ports parsed from input.[/error]"
-            )
-
-            raise typer.Exit(code=1)
+            _fail("No valid ports parsed from input.")
 
         if len(parsed_ports) > 5000:
 
-            console.print()
-
             console.print(
-                f"[warning]This will scan {len(parsed_ports)} ports "
-                f"against {target}. This may take a long time and "
-                "could trigger rate limiting or IDS/IPS alerts.[/warning]"
+                f"\n[warning]This will scan {len(parsed_ports)} ports on "
+                f"{target}. It is slow and may trigger IDS/IPS alerts.[/warning]"
             )
 
-            confirmed = typer.confirm(
-                "Continue?",
-            )
-
-            if not confirmed:
-
-                console.print(
-                    "[error]Aborted.[/error]"
-                )
-
+            if not typer.confirm("Continue?"):
                 raise typer.Exit(code=0)
 
-        hunter.config.ports.ports = parsed_ports
-
     #
-    # Plugins
+    # Configure
     #
 
-    selected_plugins: list[str] | None = None
+    if not no_banner:
+        print_banner()
 
-    if plugins:
+    hunter = HunterX()
+    config = hunter.config
 
-        selected_plugins = [
-            plugin.strip().lower()
-            for plugin in plugins.split(",")
-            if plugin.strip()
-        ]
+    config.http.headers = custom_headers
+    config.http.proxy = proxy
+    config.http.verify = not insecure
+    config.http.rate_limit = rate_limit
 
-    #
-    # Headers
-    #
+    if timeout is not None:
+        config.http.timeout = timeout
+        config.dns.timeout = timeout
 
-    custom_headers: dict[str, str] = {}
+    if retries is not None:
+        config.http.retries = retries
 
-    if headers:
+    if threads is not None:
+        config.scanner.workers = threads
 
-        for header in headers:
+    if dir_threads is not None:
+        config.directory.threads = dir_threads
 
-            if ":" not in header:
-                continue
+    config.crawler.depth = depth
 
-            key, value = header.split(
-                ":",
-                1,
-            )
+    if max_pages is not None:
+        config.crawler.max_pages = max_pages
 
-            custom_headers[
-                key.strip()
-            ] = value.strip()
+    if extensions:
+        config.directory.extensions = [e.lstrip(".") for e in _csv(extensions)]
+
+    config.patchdiff.repo = repo
+    config.patchdiff.commit = commit
+    config.patchdiff.pr = pr
+    config.patchdiff.max_candidates = max_candidates
+    config.patchdiff.similarity_threshold = similarity_threshold
+
+    if github_token is not None:
+        config.patchdiff.token = github_token
+
+    if patch_extensions:
+        config.patchdiff.extensions = [e.lstrip(".") for e in _csv(patch_extensions)]
+
+    if parsed_ports:
+        config.ports.ports = parsed_ports
 
     #
     # Run
     #
 
-    hunter.run(
-        target=target,
-        plugins=selected_plugins,
-        custom_headers=custom_headers,
-        method=method,
-        wordlist=wordlist,
-        fresh=fresh,
-    )
+    try:
 
-    #
-    # Output
-    #
-
-    if output is None:
-        return
-
-    manager = OutputManager()
-
-    extension = Path(output).suffix.lower()
-
-    formats = {
-        ".json": "json",
-        ".md": "md",
-    }
-
-    fmt = formats.get(extension)
-
-    if fmt is None:
-
-        console.print()
-
-        console.print(
-            "[error]Unsupported output format.[/error]"
+        hunter.run(
+            target=target,
+            plugins=selected or None,
+            custom_headers=custom_headers,
+            method=method,
+            wordlist=wordlist,
+            fresh=fresh,
         )
 
-        raise typer.Exit(code=1)
+    except KeyboardInterrupt:
 
-    manager.write(
-        fmt,
-        hunter.result,
-        output,
-    )
+        console.print("\n[warning]Interrupted.[/warning]")
 
-    console.print()
+        raise typer.Exit(code=130)
 
-    console.print(
-        f"[success]Report saved to[/success] {output}"
-    )
+    if fmt:
+
+        OutputManager().write(fmt, hunter.result, output)
+
+        console.print(f"\n[success]✓ Report saved to[/success] {escape(output)}")
 
 
 if __name__ == "__main__":

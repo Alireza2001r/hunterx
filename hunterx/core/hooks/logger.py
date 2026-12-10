@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from hunterx.cli.panels import scan_configuration
+from hunterx.cli.console import console
+from hunterx.cli.panels import scan_configuration, section
 from hunterx.core.hooks.base import Hook
 from hunterx.core.logger import logger
 
@@ -12,13 +13,13 @@ class LoggerHook(Hook):
         context,
     ) -> None:
 
+        self._index = 0
+
         logger.blank()
 
         scan_configuration(
             context,
         )
-
-        logger.blank()
 
     def after_scan(
         self,
@@ -33,10 +34,11 @@ class LoggerHook(Hook):
         plugin,
     ) -> None:
 
-        logger.blank()
+        self._index += 1
 
-        logger.success(
-            plugin.name.upper(),
+        section(
+            f"{self._index}/{len(context.selected_plugins)}  "
+            f"{plugin.name.upper()}"
         )
 
     def after_plugin(
@@ -52,8 +54,7 @@ class LoggerHook(Hook):
             )
         )
 
-        logger.success(
-            f"{plugin.name.upper()} completed ({elapsed:.2f}s)",
+        console.print(
+            f"\n  [success]✓ {plugin.name}[/success] "
+            f"[subtitle]done in {elapsed:.2f}s[/subtitle]"
         )
-
-        logger.blank()
