@@ -22,6 +22,7 @@ app = typer.Typer(
         "Examples:\n"
         "  hunterx scan example.com\n"
         "  hunterx scan example.com -p subdomain,crawler\n"
+        "  hunterx scan example.com -p patch-diff-analyzer\n"
         "  hunterx modules"
     ),
 )
@@ -111,6 +112,8 @@ def modules() -> None:
         "tls",
         "portscanner",
         "takeover",
+        "params",
+        "patch-diff-analyzer",
         "report-generator",
     ]
 
@@ -145,6 +148,11 @@ def modules() -> None:
         "Bearer xyz\" -X POST\n\n"
         "  Fresh scan, ignoring any cached workspace data:\n"
         "    hunterx scan example.com --fresh\n\n"
+        "  Patch-diff-analyzer, auto-discovering the GitHub repo:\n"
+        "    hunterx scan example.com -p patch-diff-analyzer\n\n"
+        "  Patch-diff-analyzer with an explicit repo/PR:\n"
+        "    hunterx scan example.com -p patch-diff-analyzer "
+        "--repo owner/name --pr 4821\n\n"
         "  Save a report:\n"
         "    hunterx scan example.com -o report.json\n"
         "    hunterx scan example.com -o report.md"
@@ -250,6 +258,58 @@ def scan(
         "confirmation above 5000 ports).",
         rich_help_panel="Module: portscanner",
     ),
+    repo: str | None = typer.Option(
+        None,
+        "--repo",
+        help="GitHub repository as owner/name for "
+        "patch-diff-analyzer. If omitted, HunterX tries to "
+        "auto-discover it from crawled links or GitHub search.",
+        rich_help_panel="Module: patch-diff-analyzer",
+    ),
+    commit: str | None = typer.Option(
+        None,
+        "--commit",
+        help="Specific commit SHA to analyze as the security "
+        "patch. If omitted (with --pr also omitted), HunterX "
+        "scans recent commit messages for security-related "
+        "keywords and picks the most recent match.",
+        rich_help_panel="Module: patch-diff-analyzer",
+    ),
+    pr: int | None = typer.Option(
+        None,
+        "--pr",
+        help="Pull request number to analyze as the security patch.",
+        rich_help_panel="Module: patch-diff-analyzer",
+    ),
+    github_token: str | None = typer.Option(
+        None,
+        "--github-token",
+        envvar="GITHUB_TOKEN",
+        help="GitHub personal access token. Raises API rate "
+        "limits substantially. Can also be set via GITHUB_TOKEN.",
+        rich_help_panel="Module: patch-diff-analyzer",
+    ),
+    patch_extensions: str | None = typer.Option(
+        None,
+        "--patch-extensions",
+        help="Comma separated file extensions patch-diff-analyzer "
+        "scans for similar unpatched code. Example: py,js,php",
+        rich_help_panel="Module: patch-diff-analyzer",
+    ),
+    max_candidates: int = typer.Option(
+        25,
+        "--max-candidates",
+        help="Maximum number of suggested paths "
+        "patch-diff-analyzer shows.",
+        rich_help_panel="Module: patch-diff-analyzer",
+    ),
+    similarity_threshold: float = typer.Option(
+        0.72,
+        "--similarity-threshold",
+        help="Fuzzy-match threshold (0-1) for flagging a file as "
+        "similar to the patched code.",
+        rich_help_panel="Module: patch-diff-analyzer",
+    ),
 ) -> None:
     """
     Run a scan against a target.
@@ -283,6 +343,7 @@ def scan(
     if timeout is not None:
 
         hunter.config.http.timeout = timeout
+
         hunter.config.dns.timeout = timeout
 
     #
@@ -306,6 +367,32 @@ def scan(
     #
 
     hunter.config.crawler.depth = depth
+
+    #
+    # Patch Diff Analyzer
+    #
+
+    hunter.config.patchdiff.repo = repo
+
+    hunter.config.patchdiff.commit = commit
+
+    hunter.config.patchdiff.pr = pr
+
+    if github_token is not None:
+
+        hunter.config.patchdiff.token = github_token
+
+    if patch_extensions:
+
+        hunter.config.patchdiff.extensions = [
+            ext.strip().lstrip(".")
+            for ext in patch_extensions.split(",")
+            if ext.strip()
+        ]
+
+    hunter.config.patchdiff.max_candidates = max_candidates
+
+    hunter.config.patchdiff.similarity_threshold = similarity_threshold
 
     #
     # Ports

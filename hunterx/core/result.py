@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from hunterx.modules.javascript.models import JavaScriptResult
+from hunterx.modules.patchdiff.models import PatchDiffResult
 
 
 @dataclass(slots=True)
@@ -135,7 +136,7 @@ class TLSResult:
 
     signature_algorithm: str | None = None
 
-    findings: list[str] = field(          # <-- این فیلد اضافه شد
+    findings: list[str] = field(
         default_factory=list,
     )
 
@@ -204,4 +205,8 @@ class ScanResult:
 
     params: ParamsResult = field(
         default_factory=ParamsResult,
+    )
+
+    patchdiff: PatchDiffResult = field(
+        default_factory=PatchDiffResult,
     )

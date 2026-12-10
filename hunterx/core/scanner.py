@@ -39,6 +39,64 @@ class ScanEngine:
 
         self.plugins = loader.load()
 
+    def _load_crawler_from_workspace_or_queue(
+        self,
+        context: ScanContext,
+        selected: list,
+    ) -> None:
+
+        if context.workspace.exists(
+            context.target,
+            "crawler",
+        ):
+
+            logger.info(
+                "Loading crawler data from workspace..."
+            )
+
+            data = context.workspace.load(
+                context.target,
+                "crawler",
+            )
+
+            if data:
+
+                context.result.crawler.urls = data.get(
+                    "urls",
+                    [],
+                )
+
+                context.result.crawler.robots = data.get(
+                    "robots",
+                    [],
+                )
+
+                context.result.crawler.sitemap = data.get(
+                    "sitemap",
+                    [],
+                )
+
+        else:
+
+            crawler = self.plugins.get(
+                "crawler",
+            )
+
+            if crawler is not None:
+
+                logger.info(
+                    "Crawler workspace not found."
+                )
+
+                logger.info(
+                    "Running crawler automatically..."
+                )
+
+                selected.insert(
+                    0,
+                    crawler,
+                )
+
     def _resolve_dependencies(
         self,
         context: ScanContext,
@@ -59,67 +117,10 @@ class ScanEngine:
             and "crawler" not in names
         ):
 
-            if context.workspace.exists(
-                context.target,
-                "crawler",
-            ):
-
-                logger.info(
-                    "Loading crawler data from workspace..."
-                )
-
-                data = context.workspace.load(
-                    context.target,
-                    "crawler",
-                )
-
-                if data:
-
-                    context.result.crawler.urls = data.get(
-                        "urls",
-                        [],
-                    )
-
-                    context.result.crawler.robots = data.get(
-                        "robots",
-                        [],
-                    )
-
-                    context.result.crawler.sitemap = data.get(
-                        "sitemap",
-                        [],
-                    )
-
-            else:
-
-                crawler = self.plugins.get(
-                    "crawler",
-                )
-
-                if crawler is not None:
-
-                    logger.info(
-                        "Crawler workspace not found."
-                    )
-
-                    logger.info(
-                        "Running crawler automatically..."
-                    )
-
-                    selected.insert(
-                        0,
-                        crawler,
-                    )
-
-
-
-
-
-
-
-
-
-
+            self._load_crawler_from_workspace_or_queue(
+                context,
+                selected,
+            )
 
         #
         # javascript -> crawler
@@ -130,57 +131,28 @@ class ScanEngine:
             and "crawler" not in names
         ):
 
-            if context.workspace.exists(
-                context.target,
-                "crawler",
-            ):
+            self._load_crawler_from_workspace_or_queue(
+                context,
+                selected,
+            )
 
-                logger.info(
-                    "Loading crawler data from workspace..."
-                )
+        #
+        # patch-diff-analyzer -> crawler
+        #
+        # Crawler-discovered links (footer "Edit on GitHub" links,
+        # open-source badges, etc.) are the primary signal for
+        # auto-discovering which GitHub repo a domain belongs to.
+        #
 
-                data = context.workspace.load(
-                    context.target,
-                    "crawler",
-                )
+        if (
+            "patch-diff-analyzer" in names
+            and "crawler" not in names
+        ):
 
-                if data:
-
-                    context.result.crawler.urls = data.get(
-                        "urls",
-                        [],
-                    )
-
-                    context.result.crawler.robots = data.get(
-                        "robots",
-                        [],
-                    )
-
-                    context.result.crawler.sitemap = data.get(
-                        "sitemap",
-                        [],
-                    )
-
-            else:
-
-                crawler = self.plugins.get(
-                    "crawler",
-                )
-
-                if crawler is not None:
-
-                    logger.info(
-                        "Crawler workspace not found."
-                    )
-
-                    logger.info(
-                        "Running crawler automatically..."
-                    )
-
-                    selected.insert(
-                        0,
-                        crawler,
-                    )
+            self._load_crawler_from_workspace_or_queue(
+                context,
+                selected,
+            )
 
         #
         # takeover -> subdomain

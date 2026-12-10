@@ -628,3 +628,127 @@ def preview(
         )
 
     console.print(table)
+
+
+
+
+
+def patched_files(
+    title: str,
+    rows: list,
+) -> None:
+
+    table = Table(
+        title=f"[bold cyan]{title}[/bold cyan]",
+        border_style="bright_blue",
+        header_style="bold cyan",
+        show_header=True,
+        expand=False,
+        pad_edge=True,
+    )
+
+    table.add_column(
+        "#",
+        justify="right",
+        style="cyan",
+        width=4,
+    )
+
+    table.add_column(
+        "File",
+        style="white",
+    )
+
+    table.add_column(
+        "Status",
+        justify="center",
+        width=10,
+    )
+
+    table.add_column(
+        "+/-",
+        justify="center",
+        width=10,
+    )
+
+    table.add_column(
+        "Symbols Touched",
+        style="bold warning",
+    )
+
+    for index, item in enumerate(
+        rows,
+        start=1,
+    ):
+
+        symbols = ", ".join(
+            sorted(
+                {
+                    symbol
+                    for hunk in item.hunks
+                    for symbol in hunk.symbols
+                }
+            )
+        ) or "-"
+
+        table.add_row(
+            str(index),
+            item.path,
+            item.status,
+            f"+{item.additions}/-{item.deletions}",
+            symbols,
+        )
+
+    console.print(table)
+
+
+def patch_diff_candidates(
+    title: str,
+    rows: list,
+) -> None:
+
+    table = Table(
+        title=f"[bold error]{title}[/bold error]",
+        border_style="error",
+        header_style="bold error",
+        show_header=True,
+        expand=False,
+        pad_edge=True,
+    )
+
+    table.add_column(
+        "#",
+        justify="right",
+        style="error",
+        width=4,
+    )
+
+    table.add_column(
+        "Score",
+        justify="center",
+        width=8,
+    )
+
+    table.add_column(
+        "Path",
+        style="white",
+    )
+
+    table.add_column(
+        "Reason",
+        style="bold warning",
+    )
+
+    for index, item in enumerate(
+        rows,
+        start=1,
+    ):
+
+        table.add_row(
+            str(index),
+            f"{item.score:.2f}",
+            item.path,
+            item.reason,
+        )
+
+    console.print(table)

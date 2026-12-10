@@ -75,6 +75,11 @@ class TakeoverWorker:
         # but isn't dangling at the DNS level - fetch the host
         # and check the body signature and/or expected status.
         #
+        # Redirects are disabled here on purpose: following one
+        # could land on a different host entirely and check the
+        # signature/status against the wrong page, masking a real
+        # takeover or producing a false positive.
+        #
 
         response = None
 
@@ -87,6 +92,7 @@ class TakeoverWorker:
 
                 response = context.http.get(
                     f"{scheme}://{host}",
+                    follow_redirects=False,
                 )
 
                 break

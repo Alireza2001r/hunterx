@@ -323,13 +323,24 @@ def match(
     cname: str,
 ) -> TakeoverFingerprint | None:
 
-    cname = cname.lower()
+    cname = cname.lower().rstrip(".")
 
     for fingerprint in FINGERPRINTS:
 
         for pattern in fingerprint.cname_patterns:
 
-            if pattern in cname:
+            pattern = pattern.lower()
+
+            #
+            # Domain-boundary match, not a bare substring check -
+            # "evilgithub.io.attacker.com" must NOT match
+            # "github.io" just because the text appears in it.
+            #
+
+            if (
+                cname == pattern
+                or cname.endswith(f".{pattern}")
+            ):
 
                 return fingerprint
 

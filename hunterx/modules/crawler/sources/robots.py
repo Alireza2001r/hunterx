@@ -20,20 +20,29 @@ class RobotsSource(CrawlerSource):
         context: ScanContext,
     ) -> list[str]:
 
+        config = context.config.crawler
+
         url = f"https://{context.target}/robots.txt"
 
         try:
 
             response = context.http.get(
                 url,
+                timeout=config.request_timeout,
+                retries=0,
+                follow_redirects=config.follow_redirects,
             )
 
-        except Exception:
+        except Exception as exc:
+
+            context.logger.debug(
+                f"robots.txt fetch failed "
+                f"({type(exc).__name__}): {url}"
+            )
 
             return []
 
         if response.status_code != 200:
-
             return []
 
         return self.parser.parse(

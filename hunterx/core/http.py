@@ -33,17 +33,28 @@ class HTTPPool:
         self,
         method: str,
         url: str,
+        retries: int | None = None,
         **kwargs,
     ) -> httpx.Response:
+        """
+        `retries` overrides config.http.retries for this one call -
+        pass 0 for a fast-fail, no-retry request (e.g. the crawler,
+        which hits many URLs and shouldn't burn the full retry/
+        backoff budget on every dead link).
+        """
 
-        retries = self.config.http.retries
+        effective_retries = (
+            retries
+            if retries is not None
+            else self.config.http.retries
+        )
 
         backoff = self.config.http.backoff
 
         last_error: Exception | None = None
 
         for attempt in range(
-            retries + 1,
+            effective_retries + 1,
         ):
 
             try:
@@ -65,7 +76,7 @@ class HTTPPool:
 
                 last_error = exc
 
-                if attempt >= retries:
+                if attempt >= effective_retries:
                     raise
 
                 time.sleep(
@@ -79,36 +90,42 @@ class HTTPPool:
     def get(
         self,
         url: str,
+        retries: int | None = None,
         **kwargs,
     ) -> httpx.Response:
 
         return self.request(
             "GET",
             url,
+            retries=retries,
             **kwargs,
         )
 
     def post(
         self,
         url: str,
+        retries: int | None = None,
         **kwargs,
     ) -> httpx.Response:
 
         return self.request(
             "POST",
             url,
+            retries=retries,
             **kwargs,
         )
 
     def head(
         self,
         url: str,
+        retries: int | None = None,
         **kwargs,
     ) -> httpx.Response:
 
         return self.request(
             "HEAD",
             url,
+            retries=retries,
             **kwargs,
         )
 

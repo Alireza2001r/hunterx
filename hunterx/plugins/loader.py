@@ -7,11 +7,12 @@ from hunterx.plugins.directory.plugin import DirectoryPlugin
 from hunterx.plugins.dns.plugin import DNSPlugin
 from hunterx.plugins.http.plugin import HTTPPlugin
 from hunterx.plugins.javascript.plugin import JavaScriptPlugin
+from hunterx.plugins.params.plugin import ParamsPlugin
+from hunterx.plugins.patchdiff.plugin import PatchDiffPlugin
 from hunterx.plugins.ports.plugin import PortScannerPlugin
 from hunterx.plugins.subdomain.plugin import SubdomainPlugin
 from hunterx.plugins.takeover.plugin import TakeoverPlugin
 from hunterx.plugins.tls.plugin import TLSPlugin
-from hunterx.plugins.params.plugin import ParamsPlugin
 
 
 class PluginLoader:
@@ -60,6 +61,10 @@ class PluginLoader:
 
         plugins.register(
             ParamsPlugin(),
+        )
+
+        plugins.register(
+            PatchDiffPlugin(),
         )
 
         return plugins

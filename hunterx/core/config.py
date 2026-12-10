@@ -6,6 +6,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from hunterx.modules.patchdiff.config import DEFAULT_EXTENSIONS
+from hunterx.modules.patchdiff.config import RISKY_KEYWORDS
+from hunterx.modules.patchdiff.config import SECURITY_COMMIT_KEYWORDS
+
 
 @dataclass(slots=True)
 class DNSConfig:
@@ -54,6 +58,24 @@ class CrawlerConfig:
 
     internal_only: bool = True
 
+    #
+    # Per-request timeout used only by the crawler's own fetches
+    # (links, robots.txt, sitemap.xml). Deliberately shorter than
+    # http.timeout and always paired with retries=0 - a crawl hits
+    # many URLs, so a single slow/dead one should be skipped fast,
+    # not retried with exponential backoff.
+    #
+
+    request_timeout: float = 8.0
+
+    #
+    # Skip pages larger than this (bytes) instead of parsing them -
+    # protects against accidentally crawling into huge binary/text
+    # responses mislabeled as HTML.
+    #
+
+    max_page_size: int = 3_000_000
+
 
 @dataclass(slots=True)
 class DirectoryConfig:
@@ -89,6 +111,53 @@ class PortsConfig:
 
 
 @dataclass(slots=True)
+class PatchDiffConfig:
+
+    enabled: bool = True
+
+    #
+    # "owner/repo" override - skips auto-discovery entirely.
+    #
+
+    repo: str | None = None
+
+    commit: str | None = None
+
+    pr: int | None = None
+
+    token: str | None = None
+
+    extensions: list[str] = field(
+        default_factory=lambda: list(DEFAULT_EXTENSIONS),
+    )
+
+    risky_keywords: list[str] = field(
+        default_factory=lambda: list(RISKY_KEYWORDS),
+    )
+
+    security_keywords: list[str] = field(
+        default_factory=lambda: list(SECURITY_COMMIT_KEYWORDS),
+    )
+
+    #
+    # How many recent commits to scan for security-related
+    # messages when neither --commit nor --pr is given.
+    #
+
+    lookback_commits: int = 50
+
+    max_candidates: int = 25
+
+    similarity_threshold: float = 0.72
+
+    max_file_size: int = 300_000
+
+    workers: int = 15
+
+    timeout: float = 20.0
+
+
+@dataclass(slots=True)
 class Config:
 
     dns: DNSConfig = field(
@@ -113,4 +182,8 @@ class Config:
 
     ports: PortsConfig = field(
         default_factory=PortsConfig
+    )
+
+    patchdiff: PatchDiffConfig = field(
+        default_factory=PatchDiffConfig,
     )
