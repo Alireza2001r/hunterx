@@ -1,6 +1,6 @@
 [project]
 name = "hunterx-reconhive"
-version = "0.2.5"
+version = "0.3.1"
 description = "Modern modular reconnaissance framework for bug bounty hunters and security researchers."
 readme = "README.md"
 requires-python = ">=3.13"

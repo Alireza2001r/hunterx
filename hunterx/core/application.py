@@ -16,7 +16,7 @@ class HunterX:
     Main HunterX application.
     """
 
-    VERSION = "0.2.5"
+    VERSION = "0.3.1"
 
     def __init__(self) -> None:
 
