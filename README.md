@@ -14,7 +14,23 @@
 
 <p align="center">   Fast · Modular · Intelligent · Extensible </p>
 
-<p align="center">   <a href="[https://pypi.org/project/hunterx-reconhive/](https://pypi.org/project/hunterx-reconhive/)">     <img src="[https://img.shields.io/pypi/v/hunterx-reconhive?style=for-the-badge&logo=pypi](https://img.shields.io/pypi/v/hunterx-reconhive?style=for-the-badge\&logo=pypi)" alt="PyPI Version">   </a>   <a href="[https://github.com/ReconHive/HunterX/blob/main/LICENSE](https://github.com/ReconHive/HunterX/blob/main/LICENSE)">     <img src="[https://img.shields.io/github/license/ReconHive/HunterX?style=for-the-badge](https://img.shields.io/github/license/ReconHive/HunterX?style=for-the-badge)" alt="License">   </a>   <a href="[https://www.python.org/](https://www.python.org/)">     <img src="[https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge\&logo=python\&logoColor=white)" alt="Python">   </a>   <a href="[https://github.com/ReconHive/HunterX/stargazers](https://github.com/ReconHive/HunterX/stargazers)">     <img src="[https://img.shields.io/github/stars/ReconHive/HunterX?style=for-the-badge&logo=github](https://img.shields.io/github/stars/ReconHive/HunterX?style=for-the-badge\&logo=github)" alt="GitHub Stars">   </a>   <a href="[https://github.com/ReconHive/HunterX/issues](https://github.com/ReconHive/HunterX/issues)">     <img src="[https://img.shields.io/github/issues/ReconHive/HunterX?style=for-the-badge&logo=github](https://img.shields.io/github/issues/ReconHive/HunterX?style=for-the-badge\&logo=github)" alt="GitHub Issues">   </a> </p>
+<p align="center">
+  <a href="https://pypi.org/project/hunterx-reconhive/">
+    <img src="https://img.shields.io/pypi/v/hunterx-reconhive?style=for-the-badge&logo=pypi" alt="PyPI Version">
+  </a>
+  <a href="https://github.com/ReconHive/HunterX/blob/main/LICENSE">
+    <img src="https://img.shields.io/github/license/ReconHive/HunterX?style=for-the-badge" alt="License">
+  </a>
+  <a href="https://www.python.org/">
+    <img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+  </a>
+  <a href="https://github.com/ReconHive/HunterX/stargazers">
+    <img src="https://img.shields.io/github/stars/ReconHive/HunterX?style=for-the-badge&logo=github" alt="GitHub Stars">
+  </a>
+  <a href="https://github.com/ReconHive/HunterX/issues">
+    <img src="https://img.shields.io/github/issues/ReconHive/HunterX?style=for-the-badge&logo=github" alt="GitHub Issues">
+  </a>
+</p>
 
 <p align="center">   🇺🇸 English · 🇮🇷 <a href="README_FA.md">فارسی</a> </p>
 
@@ -550,14 +566,14 @@ The developers and contributors assume no responsibility for unauthorized use, m
 
 ---
 
-\<p align="center">
+<p align="center">
 &#x20; \<strong>HunterX\</strong>
-\</p>
+</p>
 
-\<p align="center">
+<p align="center">
 &#x20; Discover once. Store everything. Reuse everywhere.
-\</p>
+</p>
 
-\<p align="center">
+<p align="center">
 &#x20; Built for the security research community.
-\</p>
+</p>
